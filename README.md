@@ -116,6 +116,7 @@ Refer to each client's MCP documentation for where to configure SSE servers.
 | `batch_update_fields` | Find/replace (plain text or regex) across one field of every note matching a search query. Defaults to a dry run; pass `dryRun: false` to write. |
 | `add_media` | Attach caller-supplied image/audio bytes (base64) to a note field. Stores the bytes as-is; never generates or fetches media itself. |
 | `undo_last_operation` | Undo the most recent collection-changing operation. |
+| `create_restore_point` | Force a full collection backup now, ahead of a risky bulk op. Restoring it is manual, via Anki's profile screen. |
 
 **Note types**
 

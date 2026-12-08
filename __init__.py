@@ -147,7 +147,8 @@ def _register_tools():
 
     p.register_tool(
         "delete_notes",
-        "Delete notes by ID. Also deletes all associated cards.",
+        "Delete notes by ID. Also deletes all associated cards. For a large or "
+        "irreversible-feeling batch, call create_restore_point first.",
         {
             "type": "object",
             "properties": {
@@ -160,7 +161,11 @@ def _register_tools():
 
     p.register_tool(
         "move_notes",
-        "Move notes to another deck. Resolves note IDs to card IDs internally.",
+        "Move notes to another deck. Resolves note IDs to card IDs internally; "
+        "preserves all scheduling (interval, ease, review history). Always a single "
+        "undo step regardless of batch size, so undo_last_operation reverts the "
+        "whole move. The source deck is never deleted, even if it ends up empty; "
+        "use delete_decks for that separately.",
         {
             "type": "object",
             "properties": {
@@ -176,7 +181,7 @@ def _register_tools():
         "batch_update_fields",
         "Find/replace (plain text or regex) across one field of every note matching an "
         "Anki search query. Defaults to preview-only (dryRun: true); call again with "
-        "dryRun: false to apply.",
+        "dryRun: false to apply. For a large match set, call create_restore_point first.",
         {
             "type": "object",
             "properties": {
@@ -215,7 +220,8 @@ def _register_tools():
 
     p.register_tool(
         "delete_decks",
-        "Delete decks by name. Also removes all cards inside them.",
+        "Delete decks by name. Also removes all cards inside them. For a deck with many "
+        "cards, call create_restore_point first.",
         {
             "type": "object",
             "properties": {
@@ -398,6 +404,20 @@ def _register_tools():
         "depending on how it wrote; check each tool's own behavior.",
         {"type": "object", "properties": {}},
         lambda a: _ops.undo_last_operation(),
+    )
+
+    p.register_tool(
+        "create_restore_point",
+        "Create a full collection backup on disk now, bypassing Anki's normal backup "
+        "interval. Call this before a risky bulk operation (mass delete_notes, "
+        "delete_decks, or a large batch_update_fields write) so you have a point to "
+        "restore from regardless of what happens afterward — unlike "
+        "undo_last_operation, this survives later edits. Restoring is manual: the user "
+        "picks the backup from Anki's profile screen (\"Restore from backup\"), since "
+        "that requires closing the collection. `created: false` means the collection "
+        "hasn't changed since the last backup, so no new one was needed.",
+        {"type": "object", "properties": {}},
+        lambda a: _ops.create_restore_point(),
     )
 
 

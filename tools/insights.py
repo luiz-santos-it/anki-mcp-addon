@@ -10,70 +10,55 @@ def get_insights(deck: str = None, tag: str = None, days: int = 30) -> dict:
     cutoff_ms = int((time.time() - days * 86400) * 1000)
     today = mw.col.sched.today
 
-    deck_id = None
-    if deck:
-        deck_id = mw.col.decks.id(deck, create=False)
-        if deck_id is None:
-            raise ValueError(f"Deck '{deck}' not found")
+    if deck and mw.col.decks.id(deck, create=False) is None:
+        raise ValueError(f"Deck '{deck}' not found")
 
-    deck_note_ids = None
-    if deck:
-        deck_note_ids = list(mw.col.find_notes(f"deck:{quote_deck(deck)}"))
+    # Card-level scope via find_cards("deck:..."), not a raw c.did equality:
+    # Anki's deck: search already walks subdecks, so a parent-deck query
+    # includes cards filed in its children instead of zeroing them out.
+    deck_card_ids = set(mw.col.find_cards(f"deck:{quote_deck(deck)}")) if deck else None
+    tag_note_ids = set(mw.col.find_notes(f"tag:{tag}")) if tag else None
 
-    tag_note_ids = None
-    if tag:
-        tag_note_ids = list(mw.col.find_notes(f"tag:{tag}"))
+    clauses = []
+    card_params = []
+    if deck_card_ids is not None:
+        if deck_card_ids:
+            clauses.append(f"c.id IN ({','.join('?' for _ in deck_card_ids)})")
+            card_params.extend(deck_card_ids)
+        else:
+            clauses.append("1=0")
+    if tag_note_ids is not None:
+        if tag_note_ids:
+            clauses.append(f"c.nid IN ({','.join('?' for _ in tag_note_ids)})")
+            card_params.extend(tag_note_ids)
+        else:
+            clauses.append("1=0")
+    card_clause = " AND ".join(clauses) if clauses else "1=1"
 
+    deck_note_ids = set(mw.col.find_notes(f"deck:{quote_deck(deck)}")) if deck else None
     if deck_note_ids is not None and tag_note_ids is not None:
-        note_ids = sorted(set(deck_note_ids) & set(tag_note_ids))
+        note_ids = deck_note_ids & tag_note_ids
     elif tag_note_ids is not None:
         note_ids = tag_note_ids
     elif deck_note_ids is not None:
         note_ids = deck_note_ids
     else:
-        note_ids = list(mw.col.find_notes(""))
+        note_ids = set(mw.col.find_notes(""))
     total_notes = len(note_ids)
 
-    if tag:
-        # Tag membership is a note-level property, not a card/deck one, so it
-        # can't be expressed as "c.did = ?" like the deck-only filter below.
-        # Build an explicit note-id clause instead (already intersected with
-        # the deck filter above when both deck and tag are given).
-        if note_ids:
-            placeholders = ",".join("?" for _ in note_ids)
-            card_clause = f"c.nid IN ({placeholders})"
-            card_params = list(note_ids)
-            plain_clause = f"nid IN ({placeholders})"
-            plain_params = list(note_ids)
-        else:
-            card_clause = "1=0"
-            card_params = []
-            plain_clause = "1=0"
-            plain_params = []
-    elif deck:
-        card_clause = "c.did = ?"
-        card_params = [deck_id]
-        plain_clause = "did = ?"
-        plain_params = [deck_id]
-    else:
-        card_clause = "1=1"
-        card_params = []
-        plain_clause = "1=1"
-        plain_params = []
-
     due_count = _scalar(
-        f"SELECT count() FROM cards c WHERE {plain_clause} AND queue=2 AND due<=?",
-        *plain_params,
+        f"SELECT count() FROM cards c WHERE {card_clause} AND queue=2 AND due<=?",
+        *card_params,
         today,
     )
     overdue_count = _scalar(
-        f"SELECT count() FROM cards c WHERE {plain_clause} AND queue=2 AND due<?",
-        *plain_params,
+        f"SELECT count() FROM cards c WHERE {card_clause} AND queue=2 AND due<?",
+        *card_params,
         today,
     )
     new_count = _scalar(
-        f"SELECT count() FROM cards c WHERE {plain_clause} AND queue=0",
-        *plain_params,
+        f"SELECT count() FROM cards c WHERE {card_clause} AND queue=0",
+        *card_params,
     )
 
     rev_rows = mw.col.db.all(
@@ -97,8 +82,8 @@ def get_insights(deck: str = None, tag: str = None, days: int = 30) -> dict:
         retention_rate = 0
 
     card_rows = mw.col.db.all(
-        f"SELECT ivl, queue FROM cards c WHERE {plain_clause} AND queue=2",
-        *plain_params,
+        f"SELECT ivl, queue FROM cards c WHERE {card_clause} AND queue=2",
+        *card_params,
     )
 
     mature_cards = sum(1 for ivl, _ in card_rows if ivl >= 21)
@@ -107,8 +92,8 @@ def get_insights(deck: str = None, tag: str = None, days: int = 30) -> dict:
     avg_interval = round(sum(intervals) / len(intervals)) if intervals else 0
 
     suspended_count = _scalar(
-        f"SELECT count() FROM cards c WHERE {plain_clause} AND queue=-1",
-        *plain_params,
+        f"SELECT count() FROM cards c WHERE {card_clause} AND queue=-1",
+        *card_params,
     )
 
     # leechCount: the subset of suspendedCount that Anki itself flagged via
@@ -142,8 +127,8 @@ def get_insights(deck: str = None, tag: str = None, days: int = 30) -> dict:
     for offset in range(7):
         due_day = today + offset
         forecast_count = _scalar(
-            f"SELECT count() FROM cards c WHERE {plain_clause} AND queue IN (1,2,3) AND due=?",
-            *plain_params,
+            f"SELECT count() FROM cards c WHERE {card_clause} AND queue IN (1,2,3) AND due=?",
+            *card_params,
             due_day,
         )
         forecast_date = date.today() + timedelta(days=offset)
