@@ -1,6 +1,16 @@
 from aqt import mw
 
 
+def _note_to_dict(note) -> dict:
+    return {
+        "noteId": note.id,
+        "modelName": note.note_type()["name"],
+        "fields": dict(note.items()),
+        "tags": list(note.tags),
+        "cards": list(note.card_ids()),
+    }
+
+
 def search_notes(query: str, limit: int = 50, offset: int = 0) -> dict:
     note_ids = list(mw.col.find_notes(query))
     total = len(note_ids)
@@ -8,13 +18,7 @@ def search_notes(query: str, limit: int = 50, offset: int = 0) -> dict:
     notes = []
     for nid in page_ids:
         note = mw.col.get_note(nid)
-        notes.append({
-            "noteId": nid,
-            "modelName": note.note_type()["name"],
-            "fields": dict(note.items()),
-            "tags": list(note.tags),
-            "cards": list(note.card_ids()),
-        })
+        notes.append(_note_to_dict(note))
     return {"total": total, "offset": offset, "notes": notes}
 
 
@@ -24,7 +28,11 @@ def create_notes(notes_input: list) -> dict:
     for i, n in enumerate(notes_input):
         label = f"Note {i + 1}"
         note_type_key = n.get("noteType", "Basic")
-        deck = n.get("deck", "Default")
+        deck = n.get("deck", "")
+
+        if not deck.strip():
+            errors.append(f"{label}: deck is required")
+            continue
 
         if note_type_key == "Basic":
             model_name = "Basic"
@@ -48,20 +56,21 @@ def create_notes(notes_input: list) -> dict:
                 note[fname] = val
             note.tags = n.get("tags", [])
             mw.col.add_note(note, deck_id)
-            created.append(note.id)
+            created.append(_note_to_dict(note))
         except Exception as e:
             errors.append(f"{label}: {e}")
 
     return {"created": created, "errors": errors}
 
 
-def update_note(note_id: int, fields: dict) -> None:
+def update_note(note_id: int, fields: dict) -> dict:
     if not fields:
         raise ValueError("At least one field must be provided")
     note = mw.col.get_note(note_id)
     for fname, val in fields.items():
         note[fname] = val
     mw.col.update_note(note)
+    return _note_to_dict(note)
 
 
 def delete_notes(note_ids: list) -> None:

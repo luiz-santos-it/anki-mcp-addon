@@ -65,7 +65,8 @@ def _register_tools():
 
     p.register_tool(
         "update_note",
-        "Edit note fields in place by note ID. Preserves all card scheduling data.",
+        "Edit note fields in place by note ID. Preserves all card scheduling data. "
+        "Returns the saved note.",
         {
             "type": "object",
             "properties": {

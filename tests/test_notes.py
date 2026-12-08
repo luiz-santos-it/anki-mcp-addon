@@ -8,6 +8,7 @@ from tools.notes import (
 
 def _make_note(note_id=101, model="Basic", fields=None, tags=None, card_ids=None):
     n = MagicMock()
+    n.id = note_id
     n.note_type.return_value = {"name": model}
     n.items.return_value = list((fields or {"Front": "Q", "Back": "A"}).items())
     n.tags = tags or []
@@ -54,16 +55,23 @@ class TestSearchNotes:
 
 
 class TestCreateNotes:
-    def test_creates_basic_note(self, col):
+    def test_creates_basic_note_returns_full_note(self, col):
         fake_note = MagicMock()
         fake_note.id = 200
+        fake_note.note_type.return_value = {"name": "Basic"}
+        fake_note.items.return_value = [("Front", "F"), ("Back", "B")]
+        fake_note.tags = []
+        fake_note.card_ids.return_value = [1]
         col.models.by_name.return_value = {"name": "Basic"}
         col.decks.id.return_value = 1
         col.new_note.return_value = fake_note
 
         result = create_notes([{"noteType": "Basic", "deck": "Default", "front": "F", "back": "B"}])
 
-        assert result["created"] == [200]
+        assert result["created"] == [{
+            "noteId": 200, "modelName": "Basic",
+            "fields": {"Front": "F", "Back": "B"}, "tags": [], "cards": [1],
+        }]
         assert result["errors"] == []
         fake_note.__setitem__.assert_any_call("Front", "F")
         fake_note.__setitem__.assert_any_call("Back", "B")
@@ -71,13 +79,17 @@ class TestCreateNotes:
     def test_creates_cloze_note(self, col):
         fake_note = MagicMock()
         fake_note.id = 201
+        fake_note.note_type.return_value = {"name": "Cloze"}
+        fake_note.items.return_value = [("Text", "{{c1::test}}"), ("Back Extra", "")]
+        fake_note.tags = []
+        fake_note.card_ids.return_value = [2]
         col.models.by_name.return_value = {"name": "Cloze"}
         col.decks.id.return_value = 1
         col.new_note.return_value = fake_note
 
         result = create_notes([{"noteType": "Cloze", "deck": "Default", "text": "{{c1::test}}"}])
 
-        assert result["created"] == [201]
+        assert result["created"][0]["noteId"] == 201
         assert result["errors"] == []
         fake_note.__setitem__.assert_any_call("Text", "{{c1::test}}")
 
@@ -105,6 +117,10 @@ class TestCreateNotes:
 
         note1 = MagicMock()
         note1.id = 10
+        note1.note_type.return_value = {"name": "Basic"}
+        note1.items.return_value = [("Front", "F"), ("Back", "B")]
+        note1.tags = []
+        note1.card_ids.return_value = [1]
         col.decks.id.return_value = 1
         col.new_note.return_value = note1
 
@@ -113,12 +129,16 @@ class TestCreateNotes:
             {"noteType": "Cloze", "deck": "D"},  # Cloze model not found in this mock
         ])
 
-        assert result["created"] == [10]
+        assert result["created"][0]["noteId"] == 10
         assert len(result["errors"]) == 1
 
     def test_field_assignment_error_is_recorded_without_losing_earlier_successes(self, col):
         good_note = MagicMock()
         good_note.id = 1
+        good_note.note_type.return_value = {"name": "Basic"}
+        good_note.items.return_value = [("Front", "F1"), ("Back", "B1")]
+        good_note.tags = []
+        good_note.card_ids.return_value = [1]
         bad_note = MagicMock()
         bad_note.__setitem__.side_effect = KeyError("no such field")
         col.new_note.side_effect = [good_note, bad_note]
@@ -130,14 +150,30 @@ class TestCreateNotes:
             {"noteType": "Basic", "deck": "D", "front": "F2", "back": "B2"},
         ])
 
-        assert result["created"] == [1]
+        assert result["created"][0]["noteId"] == 1
         assert len(result["errors"]) == 1
         assert "Note 2" in result["errors"][0]
+
+    def test_rejects_missing_deck(self, col):
+        result = create_notes([{"noteType": "Basic", "front": "F", "back": "B"}])
+
+        assert result["created"] == []
+        assert len(result["errors"]) == 1
+        assert "Note 1" in result["errors"][0]
+        assert "deck is required" in result["errors"][0]
+
+    def test_rejects_blank_deck(self, col):
+        result = create_notes([{"noteType": "Basic", "deck": "   ", "front": "F", "back": "B"}])
+
+        assert result["created"] == []
+        assert len(result["errors"]) == 1
+        assert "Note 1" in result["errors"][0]
+        assert "deck is required" in result["errors"][0]
 
 
 class TestUpdateNote:
     def test_updates_fields(self, col):
-        fake_note = MagicMock()
+        fake_note = _make_note()
         col.get_note.return_value = fake_note
 
         update_note(101, {"Front": "new front"})
@@ -145,6 +181,19 @@ class TestUpdateNote:
         col.get_note.assert_called_once_with(101)
         fake_note.__setitem__.assert_called_once_with("Front", "new front")
         col.update_note.assert_called_once_with(fake_note)
+
+    def test_update_note_returns_updated_note(self, col):
+        fake_note = MagicMock()
+        fake_note.note_type.return_value = {"name": "Basic"}
+        fake_note.items.return_value = [("Front", "new front")]
+        fake_note.tags = []
+        fake_note.card_ids.return_value = [5]
+        col.get_note.return_value = fake_note
+
+        result = update_note(101, {"Front": "new front"})
+
+        assert result["fields"] == {"Front": "new front"}
+        assert result["cards"] == [5]
 
     def test_raises_on_empty_fields(self, col):
         with pytest.raises(ValueError, match="At least one field"):
