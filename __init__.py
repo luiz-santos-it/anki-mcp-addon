@@ -9,6 +9,7 @@ if _IN_ANKI:
     from . import config_ui, protocol, server
     from .tools import decks as _decks
     from .tools import insights as _insights
+    from .tools import media as _media
     from .tools import notes as _notes
     from .tools import ops as _ops
     from .tools import study as _study
@@ -287,6 +288,32 @@ def _register_tools():
         "Trigger AnkiWeb sync.",
         {"type": "object", "properties": {}},
         lambda a: _sync.sync(),
+    )
+
+    p.register_tool(
+        "add_media",
+        "Attach an image or audio/video file to a note field. The caller supplies the "
+        "file bytes as base64 (dataBase64) — this add-on only stores what it's given; it "
+        "does not generate audio (no TTS) or fetch URLs itself, so the caller must provide "
+        "already-encoded media content. Appends `<img src=\"...\">` for image extensions or "
+        "`[sound:...]` for audio/video extensions to the given field. For an inline SVG or "
+        "any image that should render at a fixed small size, include inline CSS in the field "
+        "HTML yourself, e.g. `style=\"max-width:300px\"` on the `<img>` tag.",
+        {
+            "type": "object",
+            "properties": {
+                "noteId": {"type": "integer"},
+                "field": {"type": "string"},
+                "filename": {
+                    "type": "string",
+                    "description": "Filename with extension, used to pick image vs audio/video "
+                    "tag and to store in collection.media.",
+                },
+                "dataBase64": {"type": "string", "description": "File content, base64-encoded."},
+            },
+            "required": ["noteId", "field", "filename", "dataBase64"],
+        },
+        lambda a: _media.add_media(a["noteId"], a["field"], a["filename"], a["dataBase64"]),
     )
 
     p.register_tool(
