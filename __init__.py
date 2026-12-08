@@ -15,6 +15,7 @@ if _IN_ANKI:
     from .tools import ops as _ops
     from .tools import study as _study
     from .tools import sync as _sync
+    from .tools import tags as _tags
 
 
 _QUALITY_GUIDANCE = (
@@ -146,6 +147,29 @@ def _register_tools():
     )
 
     p.register_tool(
+        "list_tags",
+        "List every tag currently in use, sorted alphabetically.",
+        {"type": "object", "properties": {}},
+        lambda a: _tags.list_tags(),
+    )
+
+    p.register_tool(
+        "rename_tag",
+        "Rename a tag everywhere it's used, including as a prefix on hierarchical "
+        "children (e.g. renaming 'redes' also renames 'redes::ospf'). Returns how "
+        "many notes were touched.",
+        {
+            "type": "object",
+            "properties": {
+                "oldName": {"type": "string"},
+                "newName": {"type": "string"},
+            },
+            "required": ["oldName", "newName"],
+        },
+        lambda a: _tags.rename_tag(a["oldName"], a["newName"]),
+    )
+
+    p.register_tool(
         "delete_notes",
         "Delete notes by ID. Also deletes all associated cards. For a large or "
         "irreversible-feeling batch, call create_restore_point first.",
@@ -216,6 +240,22 @@ def _register_tools():
         "List all decks with due/new/learn counts.",
         {"type": "object", "properties": {}},
         lambda a: _decks.list_decks(),
+    )
+
+    p.register_tool(
+        "rename_deck",
+        "Rename a deck. Renaming a parent also renames its subdecks' shared prefix "
+        "(e.g. 'Parent::Child' stays nested under the new name). Fails if the new "
+        "name is already taken.",
+        {
+            "type": "object",
+            "properties": {
+                "deck": {"type": "string"},
+                "newName": {"type": "string"},
+            },
+            "required": ["deck", "newName"],
+        },
+        lambda a: _decks.rename_deck(a["deck"], a["newName"]),
     )
 
     p.register_tool(
@@ -317,6 +357,19 @@ def _register_tools():
             },
         },
         lambda a: _insights.get_insights(a.get("deck"), a.get("tag"), a.get("days", 30)),
+    )
+
+    p.register_tool(
+        "get_card_history",
+        "Full review history for one card: every revlog entry (timestamp, ease, "
+        "resulting interval, time spent) in chronological order. Use this to "
+        "investigate a specific leech instead of just its count.",
+        {
+            "type": "object",
+            "properties": {"cardId": {"type": "integer"}},
+            "required": ["cardId"],
+        },
+        lambda a: _insights.get_card_history(a["cardId"]),
     )
 
     p.register_tool(

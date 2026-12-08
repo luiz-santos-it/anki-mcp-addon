@@ -2,7 +2,7 @@ import time
 from datetime import date
 
 import pytest
-from tools.insights import get_insights
+from tools.insights import get_card_history, get_insights
 
 
 def _db_seq(col, *sequences):
@@ -124,6 +124,28 @@ class TestGetInsightsNoScope:
         assert result["dueCount"] == 0
         col.decks.id.assert_not_called()
         col.find_notes.assert_any_call("")
+
+
+class TestGetCardHistory:
+    def test_returns_revlog_entries_in_order(self, col):
+        col.db.all.return_value = [
+            (1000, 1, 0, 5000),
+            (2000, 3, 1, 3000),
+        ]
+
+        result = get_card_history(42)
+
+        col.db.all.assert_called_once_with(
+            "SELECT id, ease, ivl, time FROM revlog WHERE cid=? ORDER BY id", 42
+        )
+        assert result == [
+            {"timestamp": 1000, "ease": 1, "interval": 0, "timeMs": 5000},
+            {"timestamp": 2000, "ease": 3, "interval": 1, "timeMs": 3000},
+        ]
+
+    def test_empty_history(self, col):
+        col.db.all.return_value = []
+        assert get_card_history(42) == []
 
 
 class TestGetInsightsExtensions:

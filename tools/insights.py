@@ -152,6 +152,17 @@ def get_insights(deck: str = None, tag: str = None, days: int = 30) -> dict:
     }
 
 
+def get_card_history(card_id: int) -> list:
+    rows = mw.col.db.all(
+        "SELECT id, ease, ivl, time FROM revlog WHERE cid=? ORDER BY id",
+        card_id,
+    )
+    return [
+        {"timestamp": ts, "ease": ease, "interval": ivl, "timeMs": time_ms}
+        for ts, ease, ivl, time_ms in rows
+    ]
+
+
 def _scalar(sql: str, *args) -> int:
     rows = mw.col.db.all(sql, *args)
     return rows[0][0] if rows else 0

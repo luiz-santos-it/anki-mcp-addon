@@ -53,6 +53,14 @@ def list_decks() -> list:
     return result
 
 
+def rename_deck(deck: str, new_name: str) -> dict:
+    deck_id = mw.col.decks.id(deck, create=False)
+    if deck_id is None:
+        raise ValueError(f"Deck '{deck}' not found")
+    mw.col.decks.rename(deck_id, new_name)
+    return {"deckId": deck_id, "name": new_name}
+
+
 def delete_decks(deck_names: list) -> None:
     deck_ids = []
     for name in deck_names:

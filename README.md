@@ -111,6 +111,8 @@ Refer to each client's MCP documentation for where to configure SSE servers.
 | `search_notes` | Search with Anki browser syntax. Returns up to `limit` notes (default 50). |
 | `update_note` | Edit note fields in place by note ID. Preserves scheduling data. Pass `dryRun` to preview the merged fields and warnings without writing. Returns the full updated note content. |
 | `add_tags` / `remove_tags` | Tag notes by ID. Supports `::` hierarchy. |
+| `list_tags` | List every tag currently in use, sorted. |
+| `rename_tag` | Rename a tag everywhere, including hierarchical children. Returns notes touched. |
 | `delete_notes` | Delete notes by ID (also deletes associated cards). |
 | `move_notes` | Move notes to another deck. |
 | `batch_update_fields` | Find/replace (plain text or regex) across one field of every note matching a search query. Defaults to a dry run; pass `dryRun: false` to write. |
@@ -133,6 +135,7 @@ Refer to each client's MCP documentation for where to configure SSE servers.
 | `create_deck` | Create deck or subdeck (`Parent::Child::Grandchild`). |
 | `list_decks` | List all decks with due/new/learn counts. |
 | `delete_decks` | Delete decks by name. |
+| `rename_deck` | Rename a deck (and its subdecks' shared prefix). |
 
 **Study**
 
@@ -149,6 +152,7 @@ Refer to each client's MCP documentation for where to configure SSE servers.
 | Tool | Description |
 |---|---|
 | `get_insights` | Retention stats, overdue count, mature/young cards for a deck or all decks. Optional `tag` filter (combinable with `deck`) and `days` window (default 30). Also returns `suspendedCount`, `leechCount`, `lapseCount`, `avgTimePerCardMs`, and a 7-day `reviewForecast`. |
+| `get_card_history` | Full revlog history (timestamp, ease, interval, time spent) for one card, in order. |
 | `sync` | Trigger AnkiWeb sync. |
 
 ## Development
