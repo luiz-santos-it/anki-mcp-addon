@@ -239,12 +239,14 @@ class TestUpdateNoteDryRun:
 
     def test_update_note_dry_run_excludes_self_from_duplicate_scan(self, col):
         fake_note = MagicMock()
+        fake_note.note_type.return_value = {"name": "Basic"}
         fake_note.items.return_value = [("Front", "X"), ("Back", "Y")]
         col.get_note.return_value = fake_note
         col.find_notes.return_value = [101]
 
         result = update_note(101, {"Front": "X"}, dry_run=True)
 
+        col.find_notes.assert_called_once()
         assert result["warnings"] == [] or all("duplicate" not in w.lower() for w in result["warnings"])
 
 
