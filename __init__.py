@@ -172,6 +172,29 @@ def _register_tools():
     )
 
     p.register_tool(
+        "batch_update_fields",
+        "Find/replace (plain text or regex) across one field of every note matching an "
+        "Anki search query. Defaults to preview-only (dryRun: true); call again with "
+        "dryRun: false to apply.",
+        {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string"},
+                "field": {"type": "string"},
+                "find": {"type": "string"},
+                "replace": {"type": "string"},
+                "isRegex": {"type": "boolean", "default": False},
+                "dryRun": {"type": "boolean", "default": True},
+            },
+            "required": ["query", "field", "find", "replace"],
+        },
+        lambda a: _notes.batch_update_fields(
+            a["query"], a["field"], a["find"], a["replace"],
+            a.get("isRegex", False), a.get("dryRun", True),
+        ),
+    )
+
+    p.register_tool(
         "create_deck",
         "Create a deck or subdeck. Use '::' for hierarchy, e.g. 'Parent::Child'.",
         {

@@ -2,7 +2,7 @@ from unittest.mock import MagicMock, call
 import pytest
 from tools.notes import (
     search_notes, create_notes, update_note, delete_notes,
-    move_notes, add_tags, remove_tags,
+    move_notes, add_tags, remove_tags, batch_update_fields,
 )
 
 
@@ -295,3 +295,71 @@ class TestRemoveTags:
     def test_raises_when_tag_contains_space(self, col):
         with pytest.raises(ValueError, match="must not contain spaces"):
             remove_tags([5], ["tag with space"])
+
+
+class TestBatchUpdateFields:
+    def test_batch_update_fields_dry_run_previews_without_writing(self, col):
+        n1 = _make_note(1, fields={"Front": "foo bar"})
+        col.find_notes.return_value = [1]
+        col.get_note.return_value = n1
+
+        result = batch_update_fields("deck:Default", "Front", "foo", "baz")
+
+        assert result["changed"] == [{"noteId": 1, "before": "foo bar", "after": "baz bar"}]
+        col.update_note.assert_not_called()
+
+    def test_batch_update_fields_writes_when_dry_run_false(self, col):
+        n1 = _make_note(1, fields={"Front": "foo bar"})
+        col.find_notes.return_value = [1]
+        col.get_note.return_value = n1
+
+        batch_update_fields("deck:Default", "Front", "foo", "baz", dry_run=False)
+
+        col.update_note.assert_called_once_with(n1)
+        n1.__setitem__.assert_any_call("Front", "baz bar")
+
+    def test_batch_update_fields_skips_notes_without_match(self, col):
+        n1 = _make_note(1, fields={"Front": "no match here"})
+        col.find_notes.return_value = [1]
+        col.get_note.return_value = n1
+
+        result = batch_update_fields("deck:Default", "Front", "foo", "baz")
+
+        assert result["changed"] == []
+
+    def test_batch_update_fields_supports_regex(self, col):
+        n1 = _make_note(1, fields={"Front": "item (a) text"})
+        col.find_notes.return_value = [1]
+        col.get_note.return_value = n1
+
+        result = batch_update_fields("deck:Default", "Front", r"\(([a-z])\)", r"[\1]", is_regex=True)
+
+        assert result["changed"][0]["after"] == "item [a] text"
+
+    def test_batch_update_fields_rejects_empty_find(self, col):
+        with pytest.raises(ValueError, match="find"):
+            batch_update_fields("deck:Default", "Front", "", "x")
+
+    def test_batch_update_fields_rejects_whitespace_only_find(self, col):
+        with pytest.raises(ValueError, match="find"):
+            batch_update_fields("deck:Default", "Front", "   ", "x")
+
+    def test_batch_update_fields_skips_notes_missing_the_field(self, col):
+        n1 = _make_note(1, fields={"Back": "foo bar"})
+        col.find_notes.return_value = [1]
+        col.get_note.return_value = n1
+
+        result = batch_update_fields("deck:Default", "Front", "foo", "baz")
+
+        assert result["changed"] == []
+
+    def test_batch_update_fields_reports_matched_count(self, col):
+        n1 = _make_note(1, fields={"Front": "foo bar"})
+        n2 = _make_note(2, fields={"Front": "no match"})
+        col.find_notes.return_value = [1, 2]
+        col.get_note.side_effect = [n1, n2]
+
+        result = batch_update_fields("deck:Default", "Front", "foo", "baz")
+
+        assert result["matched"] == 2
+        assert len(result["changed"]) == 1

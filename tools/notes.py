@@ -1,3 +1,5 @@
+import re
+
 from aqt import mw
 
 from . import validation
@@ -172,3 +174,47 @@ def remove_tags(note_ids: list, tags: list) -> None:
         if " " in t:
             raise ValueError(f"Tag '{t}' must not contain spaces")
     mw.col.tags.bulk_remove(note_ids, " ".join(tags))
+
+
+def batch_update_fields(
+    query: str,
+    field: str,
+    find: str,
+    replace: str,
+    is_regex: bool = False,
+    dry_run: bool = True,
+) -> dict:
+    if not find.strip():
+        raise ValueError("find must not be empty or whitespace-only")
+
+    note_ids = list(mw.col.find_notes(query))
+    changed = []
+    errors = []
+
+    for nid in note_ids:
+        try:
+            note = mw.col.get_note(nid)
+        except Exception as e:
+            errors.append(f"Note {nid}: {e}")
+            continue
+
+        fields = dict(note.items())
+        if field not in fields:
+            continue
+
+        before = fields[field]
+        if is_regex:
+            after = re.sub(find, replace, before)
+        else:
+            after = before.replace(find, replace)
+
+        if after == before:
+            continue
+
+        changed.append({"noteId": nid, "before": before, "after": after})
+
+        if not dry_run:
+            note[field] = after
+            mw.col.update_note(note)
+
+    return {"matched": len(note_ids), "changed": changed, "errors": errors}
