@@ -61,11 +61,13 @@ class TestCreateNoteType:
         fake_model = {"flds": [], "tmpls": []}
         col.models.new.return_value = fake_model
         col.models.new_field.side_effect = lambda n: {"name": n}
-        col.models.new_template.return_value = {"name": "Card 1"}
+        template_mock = {"name": "Card 1"}
+        col.models.new_template.return_value = template_mock
 
         result = create_note_type("Concurso", ["Front", "Back", "Fonte"])
 
         assert col.models.add_field.call_count == 3
+        col.models.add_template.assert_called_once_with(fake_model, template_mock)
         col.models.add_dict.assert_called_once_with(fake_model)
         assert result == {"name": "Concurso", "fields": ["Front", "Back", "Fonte"]}
 

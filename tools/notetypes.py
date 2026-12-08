@@ -43,7 +43,7 @@ def create_note_type(name: str, fields: list, css: str = "") -> dict:
     template = mw.col.models.new_template("Card 1")
     template["qfmt"] = qfmt
     template["afmt"] = afmt
-    model["tmpls"].append(template)
+    mw.col.models.add_template(model, template)
 
     if css:
         model["css"] = css
