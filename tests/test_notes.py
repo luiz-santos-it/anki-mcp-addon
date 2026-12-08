@@ -273,8 +273,28 @@ class TestUpdateNoteDryRun:
 
 class TestDeleteNotes:
     def test_calls_remove_notes(self, col):
-        delete_notes([1, 2, 3])
+        result = delete_notes([1, 2, 3])
         col.remove_notes.assert_called_once_with([1, 2, 3])
+        assert result == {"deletedCount": 3}
+
+    def test_dry_run_previews_without_deleting(self, col):
+        n1 = _make_note(1, fields={"Front": "F1", "Back": "B1"})
+        col.get_note.side_effect = [n1]
+
+        result = delete_notes([1], dry_run=True)
+
+        col.remove_notes.assert_not_called()
+        assert len(result["wouldDelete"]) == 1
+        assert result["wouldDelete"][0]["fields"]["Front"] == "F1"
+
+    def test_dry_run_reports_missing_note_as_error(self, col):
+        col.get_note.side_effect = Exception("not found")
+
+        result = delete_notes([999], dry_run=True)
+
+        col.remove_notes.assert_not_called()
+        assert result["wouldDelete"] == []
+        assert len(result["errors"]) == 1
 
 
 class TestMoveNotes:
@@ -307,6 +327,20 @@ class TestAddTags:
         with pytest.raises(ValueError, match="must not contain spaces"):
             add_tags([1], ["tag with space"])
 
+    def test_resolves_note_ids_from_query(self, col):
+        col.find_notes.return_value = [10, 11]
+        result = add_tags(tags=["redes"], query="deck:Transpetro::Redes")
+        col.tags.bulk_add.assert_called_once_with([10, 11], "redes")
+        assert result == {"noteCount": 2}
+
+    def test_raises_when_neither_note_ids_nor_query(self, col):
+        with pytest.raises(ValueError, match="noteIds or query"):
+            add_tags(tags=["redes"])
+
+    def test_raises_when_both_note_ids_and_query(self, col):
+        with pytest.raises(ValueError, match="not both"):
+            add_tags([1], tags=["redes"], query="deck:X")
+
 
 class TestRemoveTags:
     def test_calls_bulk_remove_with_space_joined_tags(self, col):
@@ -316,6 +350,12 @@ class TestRemoveTags:
     def test_raises_when_tag_contains_space(self, col):
         with pytest.raises(ValueError, match="must not contain spaces"):
             remove_tags([5], ["tag with space"])
+
+    def test_resolves_note_ids_from_query(self, col):
+        col.find_notes.return_value = [7]
+        result = remove_tags(tags=["old"], query="tag:old")
+        col.tags.bulk_remove.assert_called_once_with([7], "old")
+        assert result == {"noteCount": 1}
 
 
 class TestBatchUpdateFields:
@@ -395,3 +435,39 @@ class TestBatchUpdateFields:
 
         assert result["matched"] == 2
         assert len(result["changed"]) == 1
+
+    def test_batch_update_fields_caps_examples_at_limit_but_reports_true_count(self, col):
+        notes = [_make_note(i, fields={"Front": "foo bar"}) for i in range(1, 4)]
+        col.find_notes.return_value = [1, 2, 3]
+        col.get_note.side_effect = notes
+
+        result = batch_update_fields(
+            "deck:Default", "Front", "foo", "baz", limit=2
+        )
+
+        assert result["matched"] == 3
+        assert result["changedCount"] == 3
+        assert len(result["changed"]) == 2
+        assert result["truncated"] is True
+
+    def test_batch_update_fields_limit_does_not_restrict_what_gets_written(self, col):
+        notes = [_make_note(i, fields={"Front": "foo bar"}) for i in range(1, 4)]
+        col.find_notes.return_value = [1, 2, 3]
+        col.get_note.side_effect = notes
+
+        batch_update_fields(
+            "deck:Default", "Front", "foo", "baz", dry_run=False, limit=1
+        )
+
+        written = col.update_notes.call_args[0][0]
+        assert len(written) == 3
+
+    def test_batch_update_fields_not_truncated_when_under_limit(self, col):
+        n1 = _make_note(1, fields={"Front": "foo bar"})
+        col.find_notes.return_value = [1]
+        col.get_note.side_effect = [n1]
+
+        result = batch_update_fields("deck:Default", "Front", "foo", "baz")
+
+        assert result["changedCount"] == 1
+        assert result["truncated"] is False

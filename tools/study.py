@@ -86,11 +86,19 @@ def reschedule_cards(card_ids: list, days: int) -> None:
     mw.col.sched.set_due_date(card_ids, str(days))
 
 
-def suspend_cards(card_ids: list, suspend: bool) -> None:
+def suspend_cards(card_ids: list = None, suspend: bool = True, query: str = None) -> dict:
+    if card_ids and query:
+        raise ValueError("Pass either cardIds or query, not both")
+    if query:
+        card_ids = list(mw.col.find_cards(query))
+    elif not card_ids:
+        raise ValueError("Either cardIds or query is required")
+
     if suspend:
         mw.col.sched.suspend_cards(card_ids)
     else:
         mw.col.sched.unsuspend_cards(card_ids)
+    return {"cardCount": len(card_ids)}
 
 
 def forget_cards(card_ids: list) -> None:

@@ -156,8 +156,21 @@ def update_note(note_id: int, fields: dict, dry_run: bool = False) -> dict:
     return _note_to_dict(note)
 
 
-def delete_notes(note_ids: list) -> None:
+def delete_notes(note_ids: list, dry_run: bool = False) -> dict:
+    if dry_run:
+        preview = []
+        errors = []
+        for nid in note_ids:
+            try:
+                note = mw.col.get_note(nid)
+            except Exception as e:
+                errors.append(f"Note {nid}: {e}")
+                continue
+            preview.append(_note_to_dict(note))
+        return {"wouldDelete": preview, "errors": errors}
+
     mw.col.remove_notes(note_ids)
+    return {"deletedCount": len(note_ids)}
 
 
 def move_notes(note_ids: list, deck: str) -> None:
@@ -171,18 +184,32 @@ def move_notes(note_ids: list, deck: str) -> None:
     mw.col.set_deck(card_ids, deck_id)
 
 
-def add_tags(note_ids: list, tags: list) -> None:
+def _resolve_note_ids(note_ids: list, query: str) -> list:
+    if note_ids and query:
+        raise ValueError("Pass either noteIds or query, not both")
+    if query:
+        return list(mw.col.find_notes(query))
+    if not note_ids:
+        raise ValueError("Either noteIds or query is required")
+    return note_ids
+
+
+def add_tags(note_ids: list = None, tags: list = None, query: str = None) -> dict:
+    note_ids = _resolve_note_ids(note_ids, query)
     for t in tags:
         if " " in t:
             raise ValueError(f"Tag '{t}' must not contain spaces")
     mw.col.tags.bulk_add(note_ids, " ".join(tags))
+    return {"noteCount": len(note_ids)}
 
 
-def remove_tags(note_ids: list, tags: list) -> None:
+def remove_tags(note_ids: list = None, tags: list = None, query: str = None) -> dict:
+    note_ids = _resolve_note_ids(note_ids, query)
     for t in tags:
         if " " in t:
             raise ValueError(f"Tag '{t}' must not contain spaces")
     mw.col.tags.bulk_remove(note_ids, " ".join(tags))
+    return {"noteCount": len(note_ids)}
 
 
 def batch_update_fields(
@@ -192,12 +219,14 @@ def batch_update_fields(
     replace: str,
     is_regex: bool = False,
     dry_run: bool = True,
+    limit: int = 20,
 ) -> dict:
     if not find.strip():
         raise ValueError("find must not be empty or whitespace-only")
 
     note_ids = list(mw.col.find_notes(query))
-    changed = []
+    changed_examples = []
+    changed_count = 0
     errors = []
     notes_to_write = []
 
@@ -221,7 +250,9 @@ def batch_update_fields(
         if after == before:
             continue
 
-        changed.append({"noteId": nid, "before": before, "after": after})
+        changed_count += 1
+        if len(changed_examples) < limit:
+            changed_examples.append({"noteId": nid, "before": before, "after": after})
 
         if not dry_run:
             note[field] = after
@@ -230,4 +261,10 @@ def batch_update_fields(
     if not dry_run and notes_to_write:
         mw.col.update_notes(notes_to_write)
 
-    return {"matched": len(note_ids), "changed": changed, "errors": errors}
+    return {
+        "matched": len(note_ids),
+        "changedCount": changed_count,
+        "changed": changed_examples,
+        "truncated": changed_count > len(changed_examples),
+        "errors": errors,
+    }

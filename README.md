@@ -110,14 +110,14 @@ Refer to each client's MCP documentation for where to configure SSE servers.
 | `create_notes` | Create Basic or Cloze notes. Supports batch. Pass `dryRun` to preview without writing (returns warnings, no note IDs created). Returns the full created note content, not just IDs. |
 | `search_notes` | Search with Anki browser syntax. Returns up to `limit` notes (default 50). |
 | `update_note` | Edit note fields in place by note ID. Preserves scheduling data. Pass `dryRun` to preview the merged fields and warnings without writing. Returns the full updated note content. |
-| `add_tags` / `remove_tags` | Tag notes by ID. Supports `::` hierarchy. |
+| `add_tags` / `remove_tags` | Tag notes, either by ID or by an Anki search `query`. Supports `::` hierarchy. |
 | `list_tags` | List every tag currently in use, sorted. |
 | `rename_tag` | Rename a tag everywhere, including hierarchical children. Returns notes touched. |
-| `delete_notes` | Delete notes by ID (also deletes associated cards). |
+| `delete_notes` | Delete notes by ID (also deletes associated cards). Pass `dryRun` to preview the full content of what would be deleted. |
 | `move_notes` | Move notes to another deck. |
-| `batch_update_fields` | Find/replace (plain text or regex) across one field of every note matching a search query. Defaults to a dry run; pass `dryRun: false` to write. |
+| `batch_update_fields` | Find/replace (plain text or regex) across one field of every note matching a search query. Defaults to a dry run; pass `dryRun: false` to write. Response is always compact: `changedCount` is the true total, `changed` is capped at `limit` (default 20) examples, `truncated` says whether more were cut. |
 | `add_media` | Attach caller-supplied image/audio bytes (base64) to a note field. Stores the bytes as-is; never generates or fetches media itself. |
-| `undo_last_operation` | Undo the most recent collection-changing operation. |
+| `undo_last_operation` | Undo the most recent collection-changing operation(s). Pass `steps` to undo more than one in sequence. |
 | `create_restore_point` | Force a full collection backup now, ahead of a risky bulk op. Restoring it is manual, via Anki's profile screen. |
 
 **Note types**
@@ -144,7 +144,7 @@ Refer to each client's MCP documentation for where to configure SSE servers.
 | `get_due_cards` | Get cards due for review (default limit 20, max 100). |
 | `submit_answer` | Record answer for a card: 1=Again, 2=Hard, 3=Good, 4=Easy. |
 | `reschedule_cards` | Postpone cards by N days. |
-| `suspend_cards` | Suspend or unsuspend cards. |
+| `suspend_cards` | Suspend or unsuspend cards, either by ID or by an Anki search `query` (e.g. `tag:leech`). |
 | `forget_cards` | Reset cards to new state. Preserves note content and tags. |
 
 **Insights & sync**

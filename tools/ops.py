@@ -1,12 +1,19 @@
 from aqt import mw
 
 
-def undo_last_operation() -> dict:
-    operation = mw.col.undo_status().undo
-    if not operation:
-        return {"undone": False, "operation": None}
-    mw.col.undo()
-    return {"undone": True, "operation": operation}
+def undo_last_operation(steps: int = 1) -> dict:
+    operations = []
+    for _ in range(steps):
+        operation = mw.col.undo_status().undo
+        if not operation:
+            break
+        mw.col.undo()
+        operations.append(operation)
+    return {
+        "undone": bool(operations),
+        "operation": operations[0] if operations else None,
+        "operations": operations,
+    }
 
 
 def create_restore_point() -> dict:

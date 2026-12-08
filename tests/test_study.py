@@ -167,12 +167,27 @@ class TestRescheduleCards:
 
 class TestSuspendCards:
     def test_suspend_calls_suspend_cards(self, col):
-        suspend_cards([1, 2], True)
+        result = suspend_cards([1, 2], True)
         col.sched.suspend_cards.assert_called_once_with([1, 2])
+        assert result == {"cardCount": 2}
 
     def test_unsuspend_calls_unsuspend_cards(self, col):
         suspend_cards([3], False)
         col.sched.unsuspend_cards.assert_called_once_with([3])
+
+    def test_resolves_card_ids_from_query(self, col):
+        col.find_cards.return_value = [8, 9]
+        result = suspend_cards(suspend=True, query="tag:leech")
+        col.sched.suspend_cards.assert_called_once_with([8, 9])
+        assert result == {"cardCount": 2}
+
+    def test_raises_when_neither_card_ids_nor_query(self, col):
+        with pytest.raises(ValueError, match="cardIds or query"):
+            suspend_cards(suspend=True)
+
+    def test_raises_when_both_card_ids_and_query(self, col):
+        with pytest.raises(ValueError, match="not both"):
+            suspend_cards([1], suspend=True, query="tag:leech")
 
 
 class TestForgetCards:

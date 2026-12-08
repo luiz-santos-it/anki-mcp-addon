@@ -119,31 +119,35 @@ def _register_tools():
 
     p.register_tool(
         "add_tags",
-        "Add tags to notes by note ID. Use '::' for hierarchy (e.g. 'subject::topic'). "
+        "Add tags to notes, either by note ID or by an Anki search query (exactly "
+        "one of noteIds/query). Use '::' for hierarchy (e.g. 'subject::topic'). "
         "Tags must not contain spaces.",
         {
             "type": "object",
             "properties": {
                 "noteIds": {"type": "array", "items": {"type": "integer"}, "minItems": 1},
+                "query": {"type": "string"},
                 "tags": {"type": "array", "items": {"type": "string"}, "minItems": 1},
             },
-            "required": ["noteIds", "tags"],
+            "required": ["tags"],
         },
-        lambda a: _notes.add_tags(a["noteIds"], a["tags"]),
+        lambda a: _notes.add_tags(a.get("noteIds"), a["tags"], a.get("query")),
     )
 
     p.register_tool(
         "remove_tags",
-        "Remove tags from notes by note ID.",
+        "Remove tags from notes, either by note ID or by an Anki search query "
+        "(exactly one of noteIds/query).",
         {
             "type": "object",
             "properties": {
                 "noteIds": {"type": "array", "items": {"type": "integer"}, "minItems": 1},
+                "query": {"type": "string"},
                 "tags": {"type": "array", "items": {"type": "string"}, "minItems": 1},
             },
-            "required": ["noteIds", "tags"],
+            "required": ["tags"],
         },
-        lambda a: _notes.remove_tags(a["noteIds"], a["tags"]),
+        lambda a: _notes.remove_tags(a.get("noteIds"), a["tags"], a.get("query")),
     )
 
     p.register_tool(
@@ -172,15 +176,17 @@ def _register_tools():
     p.register_tool(
         "delete_notes",
         "Delete notes by ID. Also deletes all associated cards. For a large or "
-        "irreversible-feeling batch, call create_restore_point first.",
+        "irreversible-feeling batch, call create_restore_point first. Pass dryRun: "
+        "true to preview the full content of what would be deleted without deleting.",
         {
             "type": "object",
             "properties": {
                 "noteIds": {"type": "array", "items": {"type": "integer"}, "minItems": 1},
+                "dryRun": {"type": "boolean", "default": False},
             },
             "required": ["noteIds"],
         },
-        lambda a: _notes.delete_notes(a["noteIds"]),
+        lambda a: _notes.delete_notes(a["noteIds"], a.get("dryRun", False)),
     )
 
     p.register_tool(
@@ -205,7 +211,11 @@ def _register_tools():
         "batch_update_fields",
         "Find/replace (plain text or regex) across one field of every note matching an "
         "Anki search query. Defaults to preview-only (dryRun: true); call again with "
-        "dryRun: false to apply. For a large match set, call create_restore_point first.",
+        "dryRun: false to apply. For a large match set, call create_restore_point first. "
+        "The response is always compact: `changedCount` is the true total, but the "
+        "`changed` before/after list is capped at `limit` (default 20) examples; check "
+        "`truncated` to see if more were cut. Narrow `query` by deck/tag for a smaller, "
+        "fully-inspectable preview instead of raising `limit` on a huge match set.",
         {
             "type": "object",
             "properties": {
@@ -215,12 +225,18 @@ def _register_tools():
                 "replace": {"type": "string"},
                 "isRegex": {"type": "boolean", "default": False},
                 "dryRun": {"type": "boolean", "default": True},
+                "limit": {
+                    "type": "integer",
+                    "default": 20,
+                    "description": "Max before/after examples to return in `changed`. "
+                    "Does not affect how many notes are matched or written.",
+                },
             },
             "required": ["query", "field", "find", "replace"],
         },
         lambda a: _notes.batch_update_fields(
             a["query"], a["field"], a["find"], a["replace"],
-            a.get("isRegex", False), a.get("dryRun", True),
+            a.get("isRegex", False), a.get("dryRun", True), a.get("limit", 20),
         ),
     )
 
@@ -317,16 +333,19 @@ def _register_tools():
 
     p.register_tool(
         "suspend_cards",
-        "Suspend or unsuspend cards. Suspended cards are hidden from scheduling indefinitely but not deleted.",
+        "Suspend or unsuspend cards, either by card ID or by an Anki search query "
+        "(exactly one of cardIds/query, e.g. query: 'tag:leech'). Suspended cards "
+        "are hidden from scheduling indefinitely but not deleted.",
         {
             "type": "object",
             "properties": {
                 "cardIds": {"type": "array", "items": {"type": "integer"}, "minItems": 1},
+                "query": {"type": "string"},
                 "suspend": {"type": "boolean", "description": "true = suspend, false = unsuspend"},
             },
-            "required": ["cardIds", "suspend"],
+            "required": ["suspend"],
         },
-        lambda a: _study.suspend_cards(a["cardIds"], a["suspend"]),
+        lambda a: _study.suspend_cards(a.get("cardIds"), a["suspend"], a.get("query")),
     )
 
     p.register_tool(
@@ -451,12 +470,19 @@ def _register_tools():
 
     p.register_tool(
         "undo_last_operation",
-        "Undo the most recent collection-changing operation (note add/edit/delete, "
-        "move, tag change). Returns what was undone, or that there was nothing to undo. "
-        "Note: a batch operation across many notes may still be several undo steps "
-        "depending on how it wrote; check each tool's own behavior.",
-        {"type": "object", "properties": {}},
-        lambda a: _ops.undo_last_operation(),
+        "Undo the most recent collection-changing operation(s) (note add/edit/delete, "
+        "move, tag change). Pass `steps` to undo more than one in sequence (stops "
+        "early if there's nothing left to undo). Returns `operations` in the order "
+        "undone, and `operation` as the first one. Note: a batch operation across "
+        "many notes may still be several undo steps depending on how it wrote; check "
+        "each tool's own behavior.",
+        {
+            "type": "object",
+            "properties": {
+                "steps": {"type": "integer", "default": 1, "minimum": 1},
+            },
+        },
+        lambda a: _ops.undo_last_operation(a.get("steps", 1)),
     )
 
     p.register_tool(
