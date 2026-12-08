@@ -17,6 +17,7 @@ FILES = [
     "tools/decks.py",
     "tools/insights.py",
     "tools/notes.py",
+    "tools/ops.py",
     "tools/search.py",
     "tools/study.py",
     "tools/sync.py",

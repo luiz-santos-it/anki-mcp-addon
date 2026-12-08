@@ -10,6 +10,7 @@ if _IN_ANKI:
     from .tools import decks as _decks
     from .tools import insights as _insights
     from .tools import notes as _notes
+    from .tools import ops as _ops
     from .tools import study as _study
     from .tools import sync as _sync
 
@@ -253,6 +254,14 @@ def _register_tools():
         "Trigger AnkiWeb sync.",
         {"type": "object", "properties": {}},
         lambda a: _sync.sync(),
+    )
+
+    p.register_tool(
+        "undo_last_operation",
+        "Undo the most recent collection-changing operation (note add/edit/delete, "
+        "move, tag change). Returns what was undone, or that there was nothing to undo.",
+        {"type": "object", "properties": {}},
+        lambda a: _ops.undo_last_operation(),
     )
 
 
