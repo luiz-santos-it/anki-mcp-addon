@@ -1,5 +1,14 @@
 from aqt import mw
 
+from . import validation
+from .search import quote_deck
+
+# Primary text field used for the near-duplicate scan, per model.
+_PRIMARY_FIELD = {"Basic": "Front", "Cloze": "Text"}
+# Front/Back field pair to flag when identical, per model. Cloze has no
+# meaningful "front equals back" check, so it's intentionally absent.
+_FRONT_BACK_FIELDS = {"Basic": ("Front", "Back")}
+
 
 def _note_to_dict(note) -> dict:
     return {
@@ -22,7 +31,36 @@ def search_notes(query: str, limit: int = 50, offset: int = 0) -> dict:
     return {"total": total, "offset": offset, "notes": notes}
 
 
-def create_notes(notes_input: list) -> dict:
+def _duplicate_candidates(model_name: str, deck: str | None = None, exclude_note_id: int | None = None) -> list[dict]:
+    """Fetch {"noteId", "text"} entries for existing notes of `model_name`
+    (optionally restricted to `deck`), using the model's primary text
+    field, excluding `exclude_note_id` (the note being edited, if any)."""
+    primary_field = _PRIMARY_FIELD.get(model_name)
+    if primary_field is None:
+        return []
+    query = f"note:{model_name}" if deck is None else f"deck:{quote_deck(deck)} note:{model_name}"
+    note_ids = mw.col.find_notes(query)
+    candidates = []
+    for nid in note_ids:
+        if nid == exclude_note_id:
+            continue
+        note = mw.col.get_note(nid)
+        text = dict(note.items()).get(primary_field, "")
+        candidates.append({"noteId": nid, "text": text})
+    return candidates
+
+
+def _sanity_warnings(model_name: str, fields: dict) -> list:
+    warnings = []
+    front_back = _FRONT_BACK_FIELDS.get(model_name)
+    if front_back:
+        warning = validation.front_equals_back(fields, *front_back)
+        if warning:
+            warnings.append(warning)
+    return warnings
+
+
+def create_notes(notes_input: list, dry_run: bool = False) -> dict:
     created = []
     errors = []
     for i, n in enumerate(notes_input):
@@ -49,6 +87,24 @@ def create_notes(notes_input: list) -> dict:
             errors.append(f"{label}: model '{model_name}' not found in collection")
             continue
 
+        if dry_run:
+            warnings = _sanity_warnings(model_name, fields)
+            primary_field = _PRIMARY_FIELD.get(model_name)
+            if primary_field:
+                candidates = _duplicate_candidates(model_name, deck=deck)
+                dupes = validation.find_near_duplicates(fields.get(primary_field, ""), candidates)
+                warnings.extend(
+                    f"Possible duplicate of note {d['noteId']} (similarity {d['ratio']:.2f})"
+                    for d in dupes
+                )
+            created.append({
+                "fields": fields,
+                "tags": n.get("tags", []),
+                "deck": deck,
+                "warnings": warnings,
+            })
+            continue
+
         deck_id = mw.col.decks.id(deck, create=True)
         note = mw.col.new_note(model)
         try:
@@ -63,10 +119,26 @@ def create_notes(notes_input: list) -> dict:
     return {"created": created, "errors": errors}
 
 
-def update_note(note_id: int, fields: dict) -> dict:
+def update_note(note_id: int, fields: dict, dry_run: bool = False) -> dict:
     if not fields:
         raise ValueError("At least one field must be provided")
     note = mw.col.get_note(note_id)
+
+    if dry_run:
+        current_fields = dict(note.items())
+        merged_fields = {**current_fields, **fields}
+        model_name = note.note_type()["name"]
+        warnings = _sanity_warnings(model_name, merged_fields)
+        primary_field = _PRIMARY_FIELD.get(model_name)
+        if primary_field:
+            candidates = _duplicate_candidates(model_name, exclude_note_id=note_id)
+            dupes = validation.find_near_duplicates(merged_fields.get(primary_field, ""), candidates)
+            warnings.extend(
+                f"Possible duplicate of note {d['noteId']} (similarity {d['ratio']:.2f})"
+                for d in dupes
+            )
+        return {"noteId": note_id, "fields": merged_fields, "warnings": warnings}
+
     for fname, val in fields.items():
         note[fname] = val
     mw.col.update_note(note)

@@ -15,12 +15,31 @@ if _IN_ANKI:
     from .tools import sync as _sync
 
 
+_QUALITY_GUIDANCE = (
+    "For good recall, keep one isolated fact per card (split compound facts "
+    "into separate notes), phrase the front as a question that forces active "
+    "recall rather than recognition, and avoid cramming a list of 4+ items "
+    "into a single card (one card per item, plus an optional recall-all card). "
+)
+
+_FIELD_FORMAT_NOTE = (
+    "Fields are HTML, rendered as-is in Anki's Chromium-based webview (not sanitized "
+    "by this add-on — raw HTML in, raw HTML out). Supported inline: `<b>`/`<i>`/`<span "
+    "style=...>` etc, `<img src=\"file.ext\">` for images already in collection.media "
+    "(jpg/png/gif/svg/webp all render), inline `<svg>...</svg>`, `[sound:file.mp3]` for "
+    "audio/video (mp3/mp4 most portable; see add_media), and MathJax for math — inline "
+    "`\\(x^2\\)`, block `\\[x^2\\]` (no LaTeX install needed; legacy `[latex]...[/latex]` "
+    "tags need Anki's optional LaTeX renderer and are not recommended). "
+)
+
+
 def _register_tools():
     p = protocol
 
     p.register_tool(
         "create_notes",
-        "Create Basic or Cloze notes. Supports batch creation.",
+        _QUALITY_GUIDANCE + _FIELD_FORMAT_NOTE
+        + " Create Basic or Cloze notes. Supports batch creation.",
         {
             "type": "object",
             "properties": {
@@ -40,11 +59,17 @@ def _register_tools():
                         },
                         "required": ["noteType", "deck"],
                     },
-                }
+                },
+                "dryRun": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "Preview creation without writing to the collection: "
+                    "returns fields and dup/sanity warnings instead of saved notes.",
+                },
             },
             "required": ["notes"],
         },
-        lambda a: _notes.create_notes(a["notes"]),
+        lambda a: _notes.create_notes(a["notes"], a.get("dryRun", False)),
     )
 
     p.register_tool(
@@ -65,7 +90,8 @@ def _register_tools():
 
     p.register_tool(
         "update_note",
-        "Edit note fields in place by note ID. Preserves all card scheduling data. "
+        _QUALITY_GUIDANCE + _FIELD_FORMAT_NOTE
+        + " Edit note fields in place by note ID. Preserves all card scheduling data. "
         "Returns the saved note.",
         {
             "type": "object",
@@ -76,10 +102,16 @@ def _register_tools():
                     "description": "Field name → new value. Must supply at least one field.",
                     "additionalProperties": {"type": "string"},
                 },
+                "dryRun": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "Preview the edit without writing to the collection: "
+                    "returns the merged fields and dup/sanity warnings instead of saving.",
+                },
             },
             "required": ["noteId", "fields"],
         },
-        lambda a: _notes.update_note(a["noteId"], a["fields"]),
+        lambda a: _notes.update_note(a["noteId"], a["fields"], a.get("dryRun", False)),
     )
 
     p.register_tool(

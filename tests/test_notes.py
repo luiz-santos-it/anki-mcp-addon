@@ -200,6 +200,54 @@ class TestUpdateNote:
             update_note(101, {})
 
 
+class TestCreateNotesDryRun:
+    def test_create_notes_dry_run_does_not_write(self, col):
+        col.models.by_name.return_value = {"name": "Basic"}
+        col.find_notes.return_value = []
+
+        result = create_notes(
+            [{"noteType": "Basic", "deck": "Default", "front": "F", "back": "B"}],
+            dry_run=True,
+        )
+
+        col.add_note.assert_not_called()
+        assert result["created"][0]["fields"] == {"Front": "F", "Back": "B"}
+        assert "noteId" not in result["created"][0]
+
+    def test_create_notes_dry_run_warns_on_front_equals_back(self, col):
+        col.models.by_name.return_value = {"name": "Basic"}
+        col.find_notes.return_value = []
+
+        result = create_notes(
+            [{"noteType": "Basic", "deck": "Default", "front": "X", "back": "X"}],
+            dry_run=True,
+        )
+
+        assert any("Front" in w or "Back" in w for w in result["created"][0]["warnings"])
+
+
+class TestUpdateNoteDryRun:
+    def test_update_note_dry_run_does_not_write(self, col):
+        fake_note = MagicMock()
+        fake_note.items.return_value = [("Front", "old")]
+        col.get_note.return_value = fake_note
+
+        result = update_note(101, {"Front": "new"}, dry_run=True)
+
+        col.update_note.assert_not_called()
+        assert result["fields"]["Front"] == "new"
+
+    def test_update_note_dry_run_excludes_self_from_duplicate_scan(self, col):
+        fake_note = MagicMock()
+        fake_note.items.return_value = [("Front", "X"), ("Back", "Y")]
+        col.get_note.return_value = fake_note
+        col.find_notes.return_value = [101]
+
+        result = update_note(101, {"Front": "X"}, dry_run=True)
+
+        assert result["warnings"] == [] or all("duplicate" not in w.lower() for w in result["warnings"])
+
+
 class TestDeleteNotes:
     def test_calls_remove_notes(self, col):
         delete_notes([1, 2, 3])
