@@ -155,6 +155,16 @@ git commit -m "feat: add undo_last_operation tool"
   from `list[int]` to `list[dict]`; the id is still present as `note_dict["noteId"]`).
 - `update_note(note_id: int, fields: dict) -> dict` now returns the updated
   note dict directly (previously returned `None`).
+- **Bug fix, reported by user as real-world retrabalho**: `create_notes`
+  currently does `deck = n.get("deck", "Default")` (tools/notes.py:27),
+  silently falling back to the Default deck when `deck` is missing or
+  empty — even though the tool's JSON schema already marks `deck` as
+  required. A caller (human or LLM) that omits/blanks it gets no error,
+  just a card quietly misfiled into Default, discovered only later. Fix:
+  treat a missing or blank (after `.strip()`) `deck` the same as any other
+  per-note problem — append `f"{label}: deck is required"` to `errors` and
+  `continue`, same pattern already used for unknown noteType / model not
+  found. No silent default.
 
 - [ ] **Step 1: Write failing tests in `tests/test_notes.py`**
 
@@ -345,8 +355,8 @@ Both build the warnings list from the three `validation` functions (model's
 primary field pair for front/back-equals check: `("Front","Back")` for
 Basic, skip that check for Cloze; near-dup scan over same-deck+same-model
 notes; no `missing_field_warning` call yet — Task 3 doesn't have a
-configured required field, leave the function available for Task 6's note
-types to use, or call it with a hardcoded `"Fonte"` check only if that field
+configured required field, leave the function available for later use, or
+call it with a hardcoded `"Fonte"` check only if that field
 exists on the note — **builder's call**: simplest correct behavior is to
 skip the missing-field check when the model has no such field, so it never
 false-positives on Basic/Cloze).
