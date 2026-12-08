@@ -107,12 +107,23 @@ Refer to each client's MCP documentation for where to configure SSE servers.
 
 | Tool | Description |
 |---|---|
-| `create_notes` | Create Basic or Cloze notes. Supports batch. |
+| `create_notes` | Create Basic or Cloze notes. Supports batch. Pass `dryRun` to preview without writing (returns warnings, no note IDs created). Returns the full created note content, not just IDs. |
 | `search_notes` | Search with Anki browser syntax. Returns up to `limit` notes (default 50). |
-| `update_note` | Edit note fields in place by note ID. Preserves scheduling data. |
+| `update_note` | Edit note fields in place by note ID. Preserves scheduling data. Pass `dryRun` to preview the merged fields and warnings without writing. Returns the full updated note content. |
 | `add_tags` / `remove_tags` | Tag notes by ID. Supports `::` hierarchy. |
 | `delete_notes` | Delete notes by ID (also deletes associated cards). |
 | `move_notes` | Move notes to another deck. |
+| `batch_update_fields` | Find/replace (plain text or regex) across one field of every note matching a search query. Defaults to a dry run; pass `dryRun: false` to write. |
+| `add_media` | Attach caller-supplied image/audio bytes (base64) to a note field. Stores the bytes as-is; never generates or fetches media itself. |
+| `undo_last_operation` | Undo the most recent collection-changing operation. |
+
+**Note types**
+
+| Tool | Description |
+|---|---|
+| `list_note_types` | List note types (models) with their fields. |
+| `get_note_type_info` | Read-only diagnostic dump of a note type's fields, templates, and CSS. |
+| `create_note_type` | Create a new note type with the given fields and optional CSS. |
 
 **Decks**
 
@@ -136,7 +147,7 @@ Refer to each client's MCP documentation for where to configure SSE servers.
 
 | Tool | Description |
 |---|---|
-| `get_insights` | Retention stats, overdue count, mature/young cards for a deck or all decks. |
+| `get_insights` | Retention stats, overdue count, mature/young cards for a deck or all decks. Optional `tag` filter (combinable with `deck`) and `days` window (default 30). Also returns `suspendedCount`, `leechCount`, `lapseCount`, `avgTimePerCardMs`, and a 7-day `reviewForecast`. |
 | `sync` | Trigger AnkiWeb sync. |
 
 ## Development
