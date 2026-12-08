@@ -11,6 +11,7 @@ if _IN_ANKI:
     from .tools import insights as _insights
     from .tools import media as _media
     from .tools import notes as _notes
+    from .tools import notetypes as _notetypes
     from .tools import ops as _ops
     from .tools import study as _study
     from .tools import sync as _sync
@@ -344,6 +345,49 @@ def _register_tools():
             "required": ["noteId", "field", "filename", "dataBase64"],
         },
         lambda a: _media.add_media(a["noteId"], a["field"], a["filename"], a["dataBase64"]),
+    )
+
+    p.register_tool(
+        "list_note_types",
+        "List all note types with their field names.",
+        {"type": "object", "properties": {}},
+        lambda a: _notetypes.list_note_types(),
+    )
+
+    p.register_tool(
+        "get_note_type_info",
+        "Read-only diagnostic: dumps a note type's fields, card templates (qfmt/afmt), "
+        "and CSS. Use this to diagnose a broken or unexpected note type — e.g. if the "
+        "stock Cloze type's 'Back Extra' field is erroring on a profile — by comparing "
+        "the dumped definition against a known-good Cloze note type. Does not modify "
+        "anything.",
+        {
+            "type": "object",
+            "properties": {"name": {"type": "string"}},
+            "required": ["name"],
+        },
+        lambda a: _notetypes.get_note_type_info(a["name"]),
+    )
+
+    p.register_tool(
+        "create_note_type",
+        "Create a new note type with the given fields and one basic card template "
+        "(front = first field; back = first field + a horizontal rule + second field, "
+        "if present). Fails if a note type with this name already exists.",
+        {
+            "type": "object",
+            "properties": {
+                "name": {"type": "string"},
+                "fields": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "minItems": 1,
+                },
+                "css": {"type": "string"},
+            },
+            "required": ["name", "fields"],
+        },
+        lambda a: _notetypes.create_note_type(a["name"], a["fields"], a.get("css", "")),
     )
 
     p.register_tool(

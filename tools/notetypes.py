@@ -1,0 +1,52 @@
+from aqt import mw
+
+
+def list_note_types() -> dict:
+    note_types = []
+    for nt in mw.col.models.all_names_and_ids():
+        model = mw.col.models.by_name(nt.name)
+        fields = [f["name"] for f in model["flds"]] if model else []
+        note_types.append({"name": nt.name, "fields": fields})
+    return {"noteTypes": note_types}
+
+
+def get_note_type_info(name: str) -> dict:
+    model = mw.col.models.by_name(name)
+    if model is None:
+        raise ValueError(f"Note type '{name}' not found")
+    return {
+        "name": name,
+        "fields": [f["name"] for f in model["flds"]],
+        "templates": [
+            {"name": t["name"], "qfmt": t["qfmt"], "afmt": t["afmt"]}
+            for t in model["tmpls"]
+        ],
+        "css": model.get("css", ""),
+    }
+
+
+def create_note_type(name: str, fields: list, css: str = "") -> dict:
+    if mw.col.models.by_name(name) is not None:
+        raise ValueError(f"Note type '{name}' already exists")
+
+    model = mw.col.models.new(name)
+    for field_name in fields:
+        field = mw.col.models.new_field(field_name)
+        mw.col.models.add_field(model, field)
+
+    front = fields[0] if fields else ""
+    qfmt = f"{{{{{front}}}}}"
+    afmt = qfmt
+    if len(fields) > 1:
+        afmt = f"{qfmt}<hr>{{{{{fields[1]}}}}}"
+
+    template = mw.col.models.new_template("Card 1")
+    template["qfmt"] = qfmt
+    template["afmt"] = afmt
+    model["tmpls"].append(template)
+
+    if css:
+        model["css"] = css
+
+    mw.col.models.add_dict(model)
+    return {"name": name, "fields": fields}

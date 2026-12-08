@@ -18,6 +18,7 @@ FILES = [
     "tools/insights.py",
     "tools/media.py",
     "tools/notes.py",
+    "tools/notetypes.py",
     "tools/ops.py",
     "tools/search.py",
     "tools/study.py",
