@@ -1,8 +1,14 @@
 from types import SimpleNamespace
+from unittest.mock import MagicMock
 
 import pytest
 
-from tools.notetypes import create_note_type, get_note_type_info, list_note_types
+from tools.notetypes import (
+    convert_note_type,
+    create_note_type,
+    get_note_type_info,
+    list_note_types,
+)
 
 
 class TestListNoteTypes:
@@ -87,3 +93,73 @@ class TestCreateNoteType:
         create_note_type("Concurso", ["Front", "Back"], css=".card { color: red; }")
 
         assert fake_model["css"] == ".card { color: red; }"
+
+
+class TestConvertNoteType:
+    def _setup_info(self, col, old_fields, new_fields, new_fields_mapping):
+        col.models.by_name.return_value = {"name": "Concurso", "id": 55}
+        col.models.get_single_notetype_of_notes.return_value = 10
+        req = SimpleNamespace(note_ids=[], new_fields=new_fields_mapping)
+        info = SimpleNamespace(
+            input=req,
+            old_field_names=old_fields,
+            new_field_names=new_fields,
+        )
+        col.models.change_notetype_info.return_value = info
+        return req
+
+    def test_raises_when_new_type_not_found(self, col):
+        col.models.by_name.return_value = None
+
+        with pytest.raises(ValueError, match="not found"):
+            convert_note_type([1, 2], "Ghost")
+
+    def test_dry_run_previews_mapping_without_converting(self, col):
+        req = self._setup_info(
+            col,
+            old_fields=["Front", "Back"],
+            new_fields=["Front", "Back", "Fonte"],
+            new_fields_mapping=[0, 1, -1],
+        )
+
+        result = convert_note_type([1, 2, 3], "Concurso", dry_run=True)
+
+        col.models.change_notetype_of_notes.assert_not_called()
+        assert result["dryRun"] is True
+        assert result["convertedCount"] == 0
+        assert result["fieldMapping"] == [
+            {"newField": "Front", "fromOldField": "Front"},
+            {"newField": "Back", "fromOldField": "Back"},
+            {"newField": "Fonte", "fromOldField": None},
+        ]
+        assert req.note_ids == [1, 2, 3]
+
+    def test_converts_when_not_dry_run(self, col):
+        req = self._setup_info(
+            col,
+            old_fields=["Front", "Back"],
+            new_fields=["Front", "Back"],
+            new_fields_mapping=[0, 1],
+        )
+
+        result = convert_note_type([1, 2], "Concurso")
+
+        col.models.change_notetype_of_notes.assert_called_once_with(req)
+        assert result == {
+            "dryRun": False,
+            "convertedCount": 2,
+            "fieldMapping": [
+                {"newField": "Front", "fromOldField": "Front"},
+                {"newField": "Back", "fromOldField": "Back"},
+            ],
+        }
+
+    def test_uses_old_notetype_from_the_notes_themselves(self, col):
+        self._setup_info(col, ["Front"], ["Front"], [0])
+
+        convert_note_type([7, 8], "Concurso", dry_run=True)
+
+        col.models.get_single_notetype_of_notes.assert_called_once_with([7, 8])
+        col.models.change_notetype_info.assert_called_once_with(
+            old_notetype_id=10, new_notetype_id=55
+        )

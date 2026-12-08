@@ -127,6 +127,7 @@ Refer to each client's MCP documentation for where to configure SSE servers.
 | `list_note_types` | List note types (models) with their fields. |
 | `get_note_type_info` | Read-only diagnostic dump of a note type's fields, templates, and CSS. |
 | `create_note_type` | Create a new note type with the given fields and optional CSS. |
+| `convert_note_type` | Convert notes to a different note type via Anki's own change-note-type logic (fields auto-mapped by name; preserves scheduling). Pass `dryRun` to inspect the field mapping first. |
 
 **Decks**
 
@@ -146,6 +147,7 @@ Refer to each client's MCP documentation for where to configure SSE servers.
 | `reschedule_cards` | Postpone cards by N days. |
 | `suspend_cards` | Suspend or unsuspend cards, either by ID or by an Anki search `query` (e.g. `tag:leech`). |
 | `forget_cards` | Reset cards to new state. Preserves note content and tags. |
+| `create_filtered_deck` | Create a filtered (cram) deck from a search query, e.g. for focused pre-exam review. Excludes suspended/buried/already-filtered cards (an Anki rule, not this add-on's). |
 
 **Insights & sync**
 

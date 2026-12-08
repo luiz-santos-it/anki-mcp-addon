@@ -111,6 +111,20 @@ def _is_v3() -> bool:
     )
 
 
+def create_filtered_deck(
+    name: str, search: str, limit: int = 100, reschedule: bool = True
+) -> dict:
+    deck_id = mw.col.decks.new_filtered(name)
+    deck = mw.col.sched.get_or_create_filtered_deck(deck_id)
+    deck.config.reschedule = reschedule
+    if len(deck.config.search_terms) == 0:
+        deck.config.search_terms.add()
+    deck.config.search_terms[0].search = search
+    deck.config.search_terms[0].limit = limit
+    mw.col.sched.add_or_update_filtered_deck(deck)
+    return {"deckId": deck_id, "name": name}
+
+
 def reset_queue() -> None:
     """Drop cached queue state. Call when the underlying collection changes
     (e.g. profile switch) so stale QueuedCards from a different collection

@@ -53,3 +53,34 @@ def create_note_type(name: str, fields: list, css: str = "") -> dict:
 
     mw.col.models.add_dict(model)
     return {"name": name, "fields": fields}
+
+
+def convert_note_type(note_ids: list, new_note_type: str, dry_run: bool = False) -> dict:
+    new_model = mw.col.models.by_name(new_note_type)
+    if new_model is None:
+        raise ValueError(f"Note type '{new_note_type}' not found")
+
+    old_notetype_id = mw.col.models.get_single_notetype_of_notes(note_ids)
+    info = mw.col.models.change_notetype_info(
+        old_notetype_id=old_notetype_id, new_notetype_id=new_model["id"]
+    )
+    req = info.input
+    del req.note_ids[:]
+    req.note_ids.extend(note_ids)
+
+    field_mapping = [
+        {
+            "newField": new_name,
+            "fromOldField": info.old_field_names[old_idx] if old_idx != -1 else None,
+        }
+        for new_name, old_idx in zip(info.new_field_names, req.new_fields)
+    ]
+
+    if not dry_run:
+        mw.col.models.change_notetype_of_notes(req)
+
+    return {
+        "dryRun": dry_run,
+        "convertedCount": 0 if dry_run else len(note_ids),
+        "fieldMapping": field_mapping,
+    }

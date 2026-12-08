@@ -362,6 +362,29 @@ def _register_tools():
     )
 
     p.register_tool(
+        "create_filtered_deck",
+        "Create a filtered (cram) study deck that pulls in cards matching an Anki "
+        "search query, e.g. 'tag:transpetro tag:erro-prova', for focused review "
+        "ahead of an exam. Anki excludes cards that are suspended, buried, or "
+        "already in another filtered deck. `reschedule` (default true) means normal "
+        "answers here affect the card's real-world scheduling; set false for a "
+        "study pass that doesn't touch it.",
+        {
+            "type": "object",
+            "properties": {
+                "name": {"type": "string"},
+                "search": {"type": "string"},
+                "limit": {"type": "integer", "default": 100},
+                "reschedule": {"type": "boolean", "default": True},
+            },
+            "required": ["name", "search"],
+        },
+        lambda a: _study.create_filtered_deck(
+            a["name"], a["search"], a.get("limit", 100), a.get("reschedule", True)
+        ),
+    )
+
+    p.register_tool(
         "get_insights",
         "Retention stats: retention rate, overdue/suspended/leech/lapse counts, average "
         "interval, average time per card, and a 7-day review forecast. Omit deck/tag for "
@@ -466,6 +489,30 @@ def _register_tools():
             "required": ["name", "fields"],
         },
         lambda a: _notetypes.create_note_type(a["name"], a["fields"], a.get("css", "")),
+    )
+
+    p.register_tool(
+        "convert_note_type",
+        "Convert notes to a different note type, reusing Anki's own built-in "
+        "change-note-type logic (the same thing the 'Change Note Type' dialog does), "
+        "not a hand-rolled migration — scheduling is preserved. Fields are mapped "
+        "to the new type by matching names automatically; a new field with no "
+        "matching old name comes back empty (`fromOldField: null` in the preview). "
+        "All note_ids must share the same current note type. Call with dryRun: true "
+        "first to inspect fieldMapping before converting for real; call "
+        "create_restore_point before converting a large batch.",
+        {
+            "type": "object",
+            "properties": {
+                "noteIds": {"type": "array", "items": {"type": "integer"}, "minItems": 1},
+                "newNoteType": {"type": "string"},
+                "dryRun": {"type": "boolean", "default": False},
+            },
+            "required": ["noteIds", "newNoteType"],
+        },
+        lambda a: _notetypes.convert_note_type(
+            a["noteIds"], a["newNoteType"], a.get("dryRun", False)
+        ),
     )
 
     p.register_tool(

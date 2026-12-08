@@ -1,9 +1,17 @@
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 import pytest
 from tools.study import (
     get_due_cards, submit_answer, reschedule_cards, suspend_cards, forget_cards,
-    reset_queue, _queued_states,
+    create_filtered_deck, reset_queue, _queued_states,
 )
+
+
+class _FakeSearchTerms(list):
+    def add(self):
+        term = SimpleNamespace(search=None, limit=None)
+        self.append(term)
+        return term
 
 
 def _make_card(card_id=42, nid=1, did=1, due=100, ivl=7, factor=2500):
@@ -194,6 +202,36 @@ class TestForgetCards:
     def test_calls_schedule_cards_as_new(self, col):
         forget_cards([7, 8])
         col.sched.schedule_cards_as_new.assert_called_once_with([7, 8])
+
+
+class TestCreateFilteredDeck:
+    def test_creates_deck_and_sets_search_term(self, col):
+        col.decks.new_filtered.return_value = 42
+        deck = SimpleNamespace(config=SimpleNamespace(
+            reschedule=False, search_terms=_FakeSearchTerms()
+        ))
+        col.sched.get_or_create_filtered_deck.return_value = deck
+
+        result = create_filtered_deck("Leeches", "tag:leech", limit=50)
+
+        col.decks.new_filtered.assert_called_once_with("Leeches")
+        col.sched.get_or_create_filtered_deck.assert_called_once_with(42)
+        assert deck.config.reschedule is True
+        assert deck.config.search_terms[0].search == "tag:leech"
+        assert deck.config.search_terms[0].limit == 50
+        col.sched.add_or_update_filtered_deck.assert_called_once_with(deck)
+        assert result == {"deckId": 42, "name": "Leeches"}
+
+    def test_reschedule_false_is_respected(self, col):
+        col.decks.new_filtered.return_value = 1
+        deck = SimpleNamespace(config=SimpleNamespace(
+            reschedule=True, search_terms=_FakeSearchTerms()
+        ))
+        col.sched.get_or_create_filtered_deck.return_value = deck
+
+        create_filtered_deck("Cram", "deck:X", reschedule=False)
+
+        assert deck.config.reschedule is False
 
 
 class TestResetQueue:
