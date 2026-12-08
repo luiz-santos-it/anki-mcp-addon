@@ -294,7 +294,8 @@ def _register_tools():
         "add_media",
         "Attach an image or audio/video file to a note field. The caller supplies the "
         "file bytes as base64 (dataBase64) — this add-on only stores what it's given; it "
-        "does not generate audio (no TTS) or fetch URLs itself, so the caller must provide "
+        "does not generate audio or image content itself (no TTS, no image generation) "
+        "and does not fetch URLs, so the caller must provide "
         "already-encoded media content. Appends `<img src=\"...\">` for image extensions or "
         "`[sound:...]` for audio/video extensions to the given field. For an inline SVG or "
         "any image that should render at a fixed small size, include inline CSS in the field "
