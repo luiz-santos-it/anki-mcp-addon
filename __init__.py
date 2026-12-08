@@ -297,13 +297,19 @@ def _register_tools():
 
     p.register_tool(
         "get_insights",
-        "Retention stats: retention rate, overdue count, mature/young cards, average interval. "
-        "Omit deck for collection-wide stats.",
+        "Retention stats: retention rate, overdue/suspended/leech/lapse counts, average "
+        "interval, average time per card, and a 7-day review forecast. Omit deck/tag for "
+        "collection-wide stats; filter by deck, by tag, or both (intersected). "
+        "`days` (default 30) controls the lookback window for retention/lapse/avg-time stats.",
         {
             "type": "object",
-            "properties": {"deck": {"type": "string"}},
+            "properties": {
+                "deck": {"type": "string"},
+                "tag": {"type": "string"},
+                "days": {"type": "integer"},
+            },
         },
-        lambda a: _insights.get_insights(a.get("deck")),
+        lambda a: _insights.get_insights(a.get("deck"), a.get("tag"), a.get("days", 30)),
     )
 
     p.register_tool(
