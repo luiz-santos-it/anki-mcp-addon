@@ -68,7 +68,10 @@ def create_notes(notes_input: list, dry_run: bool = False) -> dict:
     for i, n in enumerate(notes_input):
         label = f"Note {i + 1}"
         note_type_key = n.get("noteType", "Basic")
-        deck = n.get("deck", "")
+        deck = n.get("deck") or ""
+        if not isinstance(deck, str):
+            errors.append(f"{label}: deck must be a string")
+            continue
 
         if not deck.strip():
             errors.append(f"{label}: deck is required")
@@ -131,6 +134,12 @@ def update_note(note_id: int, fields: dict, dry_run: bool = False) -> dict:
         merged_fields = {**current_fields, **fields}
         model_name = note.note_type()["name"]
         warnings = _sanity_warnings(model_name, merged_fields)
+        known_fields = note.keys()
+        warnings.extend(
+            f"Field '{fname}' not found on note {note_id}"
+            for fname in fields
+            if fname not in known_fields
+        )
         primary_field = _PRIMARY_FIELD.get(model_name)
         if primary_field:
             candidates = _duplicate_candidates(model_name, exclude_note_id=note_id)
@@ -190,6 +199,7 @@ def batch_update_fields(
     note_ids = list(mw.col.find_notes(query))
     changed = []
     errors = []
+    notes_to_write = []
 
     for nid in note_ids:
         try:
@@ -215,6 +225,9 @@ def batch_update_fields(
 
         if not dry_run:
             note[field] = after
-            mw.col.update_note(note)
+            notes_to_write.append(note)
+
+    if not dry_run and notes_to_write:
+        mw.col.update_notes(notes_to_write)
 
     return {"matched": len(note_ids), "changed": changed, "errors": errors}

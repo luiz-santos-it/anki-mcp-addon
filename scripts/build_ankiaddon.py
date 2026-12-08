@@ -23,6 +23,7 @@ FILES = [
     "tools/search.py",
     "tools/study.py",
     "tools/sync.py",
+    "tools/validation.py",
 ]
 
 

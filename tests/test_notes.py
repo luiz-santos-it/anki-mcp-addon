@@ -162,6 +162,14 @@ class TestCreateNotes:
         assert "Note 1" in result["errors"][0]
         assert "deck is required" in result["errors"][0]
 
+    def test_rejects_null_deck_without_raising(self, col):
+        result = create_notes([{"noteType": "Basic", "deck": None, "front": "F", "back": "B"}])
+
+        assert result["created"] == []
+        assert len(result["errors"]) == 1
+        assert "Note 1" in result["errors"][0]
+        assert "deck is required" in result["errors"][0]
+
     def test_rejects_blank_deck(self, col):
         result = create_notes([{"noteType": "Basic", "deck": "   ", "front": "F", "back": "B"}])
 
@@ -236,6 +244,19 @@ class TestUpdateNoteDryRun:
 
         col.update_note.assert_not_called()
         assert result["fields"]["Front"] == "new"
+
+    def test_update_note_dry_run_warns_on_unknown_field(self, col):
+        fake_note = MagicMock()
+        fake_note.items.return_value = [("Front", "old"), ("Back", "A")]
+        fake_note.keys.return_value = ["Front", "Back"]
+        fake_note.note_type.return_value = {"name": "Basic"}
+        col.get_note.return_value = fake_note
+        col.find_notes.return_value = []
+
+        result = update_note(101, {"NonexistentField": "x"}, dry_run=True)
+
+        assert any("NonexistentField" in w for w in result["warnings"])
+        col.update_note.assert_not_called()
 
     def test_update_note_dry_run_excludes_self_from_duplicate_scan(self, col):
         fake_note = MagicMock()
@@ -315,8 +336,19 @@ class TestBatchUpdateFields:
 
         batch_update_fields("deck:Default", "Front", "foo", "baz", dry_run=False)
 
-        col.update_note.assert_called_once_with(n1)
+        col.update_notes.assert_called_once_with([n1])
         n1.__setitem__.assert_any_call("Front", "baz bar")
+
+    def test_batch_update_fields_writes_all_changed_notes_in_one_call(self, col):
+        n1 = _make_note(1, fields={"Front": "foo bar"})
+        n2 = _make_note(2, fields={"Front": "no match"})
+        n3 = _make_note(3, fields={"Front": "foo baz"})
+        col.find_notes.return_value = [1, 2, 3]
+        col.get_note.side_effect = [n1, n2, n3]
+
+        batch_update_fields("deck:Default", "Front", "foo", "qux", dry_run=False)
+
+        col.update_notes.assert_called_once_with([n1, n3])
 
     def test_batch_update_fields_skips_notes_without_match(self, col):
         n1 = _make_note(1, fields={"Front": "no match here"})

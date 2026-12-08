@@ -56,6 +56,12 @@ class TestCreateNoteType:
         with pytest.raises(ValueError, match="already exists"):
             create_note_type("MyType", ["Front", "Back"])
 
+    def test_raises_when_fields_empty(self, col):
+        col.models.by_name.return_value = None
+
+        with pytest.raises(ValueError, match="field"):
+            create_note_type("Concurso", [])
+
     def test_builds_fields_and_adds_model(self, col):
         col.models.by_name.return_value = None
         fake_model = {"flds": [], "tmpls": []}

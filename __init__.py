@@ -393,7 +393,9 @@ def _register_tools():
     p.register_tool(
         "undo_last_operation",
         "Undo the most recent collection-changing operation (note add/edit/delete, "
-        "move, tag change). Returns what was undone, or that there was nothing to undo.",
+        "move, tag change). Returns what was undone, or that there was nothing to undo. "
+        "Note: a batch operation across many notes may still be several undo steps "
+        "depending on how it wrote; check each tool's own behavior.",
         {"type": "object", "properties": {}},
         lambda a: _ops.undo_last_operation(),
     )

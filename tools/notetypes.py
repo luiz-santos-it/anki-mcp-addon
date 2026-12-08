@@ -29,6 +29,9 @@ def create_note_type(name: str, fields: list, css: str = "") -> dict:
     if mw.col.models.by_name(name) is not None:
         raise ValueError(f"Note type '{name}' already exists")
 
+    if not fields:
+        raise ValueError("At least one field is required")
+
     model = mw.col.models.new(name)
     for field_name in fields:
         field = mw.col.models.new_field(field_name)
