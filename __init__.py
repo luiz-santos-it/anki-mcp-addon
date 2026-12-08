@@ -449,6 +449,47 @@ def _register_tools():
     )
 
     p.register_tool(
+        "create_image_occlusion_note",
+        "Create an Image Occlusion note: an image with one or more hidden regions the "
+        "learner reveals one at a time (e.g. labeling a network topology diagram). "
+        "The caller supplies the image bytes as base64 and the shapes to hide — this "
+        "add-on does not detect regions automatically. Each shape: `shape` (rect, "
+        "ellipse, polygon, or text), `ordinals` (which card number(s) reveal it — "
+        "same ordinal on multiple shapes groups them into one card), and `properties` "
+        "(rect/ellipse: left/top/width/height, plus rx/ry for ellipse; polygon: "
+        "points='x1,y1 x2,y2 ...'; text: text). Experimental: exercised only against "
+        "mocked calls, not a live Anki profile — try it once before relying on it.",
+        {
+            "type": "object",
+            "properties": {
+                "filename": {"type": "string"},
+                "dataBase64": {"type": "string"},
+                "shapes": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "shape": {"type": "string", "enum": ["rect", "ellipse", "polygon", "text"]},
+                            "ordinals": {"type": "array", "items": {"type": "integer"}, "minItems": 1},
+                            "properties": {"type": "object", "additionalProperties": {"type": "string"}},
+                        },
+                        "required": ["shape", "ordinals"],
+                    },
+                },
+                "header": {"type": "string"},
+                "backExtra": {"type": "string"},
+                "tags": {"type": "array", "items": {"type": "string"}},
+            },
+            "required": ["filename", "dataBase64", "shapes"],
+        },
+        lambda a: _media.create_image_occlusion_note(
+            a["filename"], a["dataBase64"], a["shapes"],
+            a.get("header", ""), a.get("backExtra", ""), a.get("tags"),
+        ),
+    )
+
+    p.register_tool(
         "list_note_types",
         "List all note types with their field names.",
         {"type": "object", "properties": {}},

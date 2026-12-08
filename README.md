@@ -117,6 +117,7 @@ Refer to each client's MCP documentation for where to configure SSE servers.
 | `move_notes` | Move notes to another deck. |
 | `batch_update_fields` | Find/replace (plain text or regex) across one field of every note matching a search query. Defaults to a dry run; pass `dryRun: false` to write. Response is always compact: `changedCount` is the true total, `changed` is capped at `limit` (default 20) examples, `truncated` says whether more were cut. |
 | `add_media` | Attach caller-supplied image/audio bytes (base64) to a note field. Stores the bytes as-is; never generates or fetches media itself. |
+| `create_image_occlusion_note` | Create an Image Occlusion note from a caller-supplied image and explicit shapes (rect/ellipse/polygon/text) to hide; does not detect regions itself. Experimental — not yet exercised against a live Anki profile. |
 | `undo_last_operation` | Undo the most recent collection-changing operation(s). Pass `steps` to undo more than one in sequence. |
 | `create_restore_point` | Force a full collection backup now, ahead of a risky bulk op. Restoring it is manual, via Anki's profile screen. |
 
